@@ -50,7 +50,7 @@ function formatDateTurkish(dateString) {
 }
 
 // 🐟 Akşam / Gece (yemli) turlarında müşteriye yem notu
-const BAIT_NOTE = "⚠️ YEM TEDARİĞİ TARAFINIZA AİTTİR. KİŞİ BAŞI 500GR TAZE HAMSİ ALMANIZ GEREKMEKTEDİR.";
+const BAIT_NOTE = "⚠️ YEM TEDARİĞİ TARAFINIZA AİTTİR. KİŞİ BAŞI 1KG TAZE HAMSİ ALMANIZ GEREKMEKTEDİR.";
 
 // "Akşam Yemli Turu(...) (19:00 - 01:00)" → akşam/gece turu mu?
 // Önce tur adına bakar; ad belirsizse başlangıç saatine düşer (19:00 ve sonrası / 06:00 öncesi).
@@ -161,7 +161,12 @@ exports.onReservationApproved = functions
 
       const apiUrl = `https://graph.facebook.com/v22.0/${currentPhoneId}/messages`;
 
-      const response = await fetch(apiUrl, {
+      const seats = Array.isArray(after.selectedSeats) ? after.selectedSeats : [];
+      const seatsText = seats.length > 0 ? seats.join(", ") : "-";
+      const peopleCount = String(after.totalPeople || seats.length || "-");
+      const locationText = locationLink || "Konum bilgisi bulunamadı";
+
+      const sendTemplate = (name, values) => fetch(apiUrl, {
         method: "POST",
         headers: {
           Authorization: `Bearer ${currentToken}`,
@@ -172,28 +177,49 @@ exports.onReservationApproved = functions
           to: formattedPhone,
           type: "template",
           template: {
-            name: "reservation_confirmation",
+            name,
             language: { code: "tr" },
             components: [
               {
                 type: "body",
-                parameters: [
-                  { type: "text", text: userName },
-                  { type: "text", text: formattedDate },
-                  { type: "text", text: timeSlotText },
-                  { type: "text", text: boatName },
-                  { type: "text", text: reservationNumber },
-                  { type: "text", text: locationLink || "Konum bilgisi bulunamadı" },
-                  { type: "text", text: boatResponsibleName || "-" },
-                  { type: "text", text: boatResponsiblePhone || "-" },
-                ],
+                parameters: values.map((text) => ({ type: "text", text })),
               },
             ],
           },
         }),
       });
 
-      const data = await response.json();
+      // Yeni şablon (v2): isim → tarih → saat → tekne → kişi → koltuk → rez no → konum → sorumlu → sorumlu tel
+      let response = await sendTemplate("reservation_confirmation_v2", [
+        userName,
+        formattedDate,
+        timeSlotText,
+        boatName,
+        peopleCount,
+        seatsText,
+        reservationNumber,
+        locationText,
+        boatResponsibleName || "-",
+        boatResponsiblePhone || "-",
+      ]);
+      let data = await response.json();
+
+      // v2 henüz Meta'da onaylanmadıysa (132001: şablon yok, 132000: parametre uyuşmazlığı) eski şablona düş
+      const errCode = data && data.error && data.error.code;
+      if (!response.ok && (errCode === 132001 || errCode === 132000)) {
+        console.warn("⚠️ reservation_confirmation_v2 kullanılamadı, eski şablona düşülüyor:", errCode);
+        response = await sendTemplate("reservation_confirmation", [
+          userName,
+          formattedDate,
+          timeSlotText,
+          boatName,
+          reservationNumber,
+          locationText,
+          boatResponsibleName || "-",
+          boatResponsiblePhone || "-",
+        ]);
+        data = await response.json();
+      }
 
       console.log("📡 WhatsApp API Response:", {
         status: response.status,

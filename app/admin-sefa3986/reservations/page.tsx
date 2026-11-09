@@ -686,12 +686,13 @@ export default function AdminReservationsPage() {
   };
 
   // ⚠️ Aşağıdaki iki manuel mesaj, Meta'daki onaylı şablonların BİREBİR kopyasıdır:
-  //   reservation_confirmation  → functions/index.js onReservationApproved
-  //   reservation_cancellation  → functions/index.js onReservationCancelled
+  //   reservation_confirmation_v2 → functions/index.js onReservationApproved
+  //   reservation_cancellation    → functions/index.js onReservationCancelled
   // Meta'da şablon metni değişirse burayı da güncelleyin.
+  // (Onay mesajında manuel sürüme ek olarak sonda "Katılıyorum" teyit satırı var.)
 
   // Akşam / Gece (yemli) turlarında yem notu — functions/index.js ile aynı kural
-  const BAIT_NOTE = "⚠️ YEM TEDARİĞİ TARAFINIZA AİTTİR. KİŞİ BAŞI 500GR TAZE HAMSİ ALMANIZ GEREKMEKTEDİR.";
+  const BAIT_NOTE = "⚠️ YEM TEDARİĞİ TARAFINIZA AİTTİR. KİŞİ BAŞI 1KG TAZE HAMSİ ALMANIZ GEREKMEKTEDİR.";
   const isEveningOrNightTour = (timeSlotDisplay: string): boolean => {
     if (!timeSlotDisplay) return false;
     const name = timeSlotDisplay.split("(")[0].toLocaleLowerCase("tr-TR");
@@ -719,6 +720,9 @@ export default function AdminReservationsPage() {
     const boat = boats.find(b => b.id === reservation.boatId);
     const responsibleName = (reservation as any).boatResponsibleName || boat?.responsibleName || "";
     const responsiblePhone = (reservation as any).boatResponsiblePhone || boat?.responsiblePhone || "";
+    const seats: any[] = Array.isArray(reservation.selectedSeats) ? reservation.selectedSeats : [];
+    const seatsText = seats.length > 0 ? seats.join(", ") : "-";
+    const peopleCount = reservation.totalPeople || seats.length || 0;
 
     const message = `*Randevunuz Onaylandı*
 
@@ -726,19 +730,21 @@ export default function AdminReservationsPage() {
 
 Merhaba ${reservation.userName || "Değerli Müşterimiz"}, rezervasyonunuz onaylandı! 🎉
 
-👤 Sorumlu: ${responsibleName || "-"}
-📞 Sorumlu Tel: ${responsiblePhone || "-"}
-
 📅 Tarih: ${formattedDate}
 🕐 Saat: ${timeSlotText}
 ⛵ Tekne: ${reservation.boatName || "BALIK SEFASI"}
+👥 Kişi Sayısı: ${peopleCount || "-"}
+💺 Koltuk No: ${seatsText}
 🎫 Rezervasyon No: ${reservation.reservationNumber || "BS-XXXX"}
 📍 Konum: ${locationLink || "Konum bilgisi bulunamadı"}
+
+👤 Sorumlu: ${responsibleName || "-"}
+📞 Sorumlu Tel: ${responsiblePhone || "-"}
 
 İyi avlar dileriz ⚓
 www.baliksefasi.com
 
-*Teyit etmek amacıyla yazıyorum 'KATILIYORUM' ŞEKLİNDE DÖNÜŞ YAPABİLİR MİSİNİZ?*`;
+Teyit etmek amacıyla yazıyorum, *Katılıyorum* şeklinde dönüş yapabilir misiniz?`;
 
     // WhatsApp Web'e yönlendir
     const whatsappUrl = `https://api.whatsapp.com/send?phone=${formattedPhone}&text=${encodeURIComponent(message)}`;
