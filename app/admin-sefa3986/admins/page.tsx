@@ -5,7 +5,7 @@ import { motion } from 'framer-motion';
 import { collection, getDocs, updateDoc, doc, deleteDoc } from 'firebase/firestore';
 import { db, auth } from '@/lib/firebaseClient';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, Shield, Plus, UserCheck, UserX, RefreshCw, Eye, EyeOff, Trash2 } from 'lucide-react';
+import { ArrowLeft, Shield, Plus, UserCheck, UserX, RefreshCw, Eye, EyeOff, Trash2, Archive } from 'lucide-react';
 import PinGate from '@/components/admin/PinGate';
 
 interface AdminDoc {
@@ -13,6 +13,7 @@ interface AdminDoc {
   name: string;
   active: boolean;
   createdAt: string;
+  canArchive?: boolean;
 }
 
 export default function AdminsPage() {
@@ -90,6 +91,19 @@ export default function AdminsPage() {
     if (!confirm(`${email} adresini ${label} yapmak istediğinize emin misiniz?`)) return;
     try {
       await updateDoc(doc(db, 'admins', email), { active: !current });
+      fetchAdmins();
+    } catch {
+      alert('❌ Güncellenemedi.');
+    }
+  };
+
+  const toggleArchive = async (email: string, name: string, current: boolean) => {
+    const msg = current
+      ? `${name} için Aylık Arşiv erişimi KAPATILSIN mı?\n\nArşiv butonu ve tüm arşiv işlemleri (indirme/silme) bu admine görünmeyecek.`
+      : `${name} için Aylık Arşiv erişimi AÇILSIN mı?`;
+    if (!confirm(msg)) return;
+    try {
+      await updateDoc(doc(db, 'admins', email), { canArchive: !current });
       fetchAdmins();
     } catch {
       alert('❌ Güncellenemedi.');
@@ -247,6 +261,17 @@ export default function AdminsPage() {
                   }`}>
                     {admin.active ? 'Aktif' : 'Pasif'}
                   </span>
+                  <button
+                    onClick={() => toggleArchive(admin.email, admin.name, admin.canArchive !== false)}
+                    className={`p-1.5 rounded-lg transition-colors ${
+                      admin.canArchive !== false
+                        ? 'text-orange-400 hover:bg-orange-500/10'
+                        : 'text-white/20 hover:text-white/50 hover:bg-white/10'
+                    }`}
+                    title={admin.canArchive !== false ? 'Arşiv erişimi açık — kapatmak için tıkla' : 'Arşiv erişimi kapalı — açmak için tıkla'}
+                  >
+                    <Archive className="w-4 h-4" />
+                  </button>
                   <button
                     onClick={() => toggleActive(admin.email, admin.active)}
                     className="p-1.5 rounded-lg text-white/40 hover:text-white hover:bg-white/10 transition-colors"

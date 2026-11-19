@@ -5,6 +5,8 @@ export interface AdminInfo {
   name: string;
   active: boolean;
   createdAt?: string;
+  /** false ise Aylık Arşiv (indirme/silme) gizlenir. Alan yoksa izinli sayılır. */
+  canArchive?: boolean;
 }
 
 export type AdminAction =
@@ -15,6 +17,7 @@ export type AdminAction =
   | 'bulk_approved'
   | 'bulk_cancelled'
   | 'archive_deleted'
+  | 'archive_viewed'
   | 'blacklist_added'
   | 'blacklist_removed'
   | 'announcement_added'

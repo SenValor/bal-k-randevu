@@ -25,7 +25,7 @@ import {
   AlertTriangle
 } from 'lucide-react';
 import { collection, query, getDocs, doc, updateDoc, orderBy, deleteDoc, where, writeBatch } from 'firebase/firestore';
-import { db } from '@/lib/firebaseClient';
+import { db, auth } from '@/lib/firebaseClient';
 import { Reservation } from '@/lib/reservationHelpers';
 import { useRouter } from 'next/navigation';
 import { getTimeSlotsForDate } from '@/lib/boatHelpers';
@@ -33,7 +33,7 @@ import { useAdmin } from '@/context/AdminContext';
 
 export default function AdminReservationsPage() {
   const router = useRouter();
-  const { logAction, adminName } = useAdmin();
+  const { logAction, adminName, canArchive } = useAdmin();
   const [reservations, setReservations] = useState<Reservation[]>([]);
   const [filteredReservations, setFilteredReservations] = useState<Reservation[]>([]);
   const [loading, setLoading] = useState(true);
@@ -396,25 +396,24 @@ export default function AdminReservationsPage() {
 
   // Aylık arşiv: seçilen ayın tüm rezervasyonlarını Firestore'dan çek
   const loadArchivePreview = async () => {
-    if (!archiveMonth) return;
+    if (!canArchive || !archiveMonth) return;
     setArchiving(true);
     setArchivePreview(null);
     try {
-      const [year, month] = archiveMonth.split('-');
-      const startDate = `${year}-${month}-01`;
-      const lastDay = new Date(parseInt(year), parseInt(month), 0).getDate();
-      const endDate = `${year}-${month}-${String(lastDay).padStart(2, '0')}`;
-
-      const q = query(
-        collection(db, 'reservations'),
-        where('date', '>=', startDate),
-        where('date', '<=', endDate)
-      );
-      const snap = await getDocs(q);
-      const docs: Reservation[] = snap.docs.map(d => ({ id: d.id, ...d.data() } as Reservation));
+      // Sunucu üzerinden: arşiv yetkisi (canArchive) API'de doğrulanır
+      const token = await auth.currentUser?.getIdToken();
+      if (!token) throw new Error('Oturum bulunamadı.');
+      const res = await fetch('/api/admin/archive', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ month: archiveMonth }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) throw new Error(data.error ?? 'Veriler alınamadı.');
+      const docs: Reservation[] = data.reservations;
       setArchivePreview({ count: docs.length, docs });
-    } catch (err) {
-      alert('Veriler alınamadı.');
+    } catch (err: any) {
+      alert(`❌ ${err.message ?? 'Veriler alınamadı.'}`);
     } finally {
       setArchiving(false);
     }
@@ -422,7 +421,7 @@ export default function AdminReservationsPage() {
 
   // CSV olarak indir (UTF-8 BOM → Excel Türkçe açar)
   const handleArchiveDownloadCSV = () => {
-    if (!archivePreview) return;
+    if (!canArchive || !archivePreview) return;
     const toAsciiSafe = (s: any) => String(s ?? '').replace(/"/g, '""');
     const headers = [
       'Rezervasyon No', 'Ad Soyad', 'Telefon', 'E-posta',
@@ -458,7 +457,7 @@ export default function AdminReservationsPage() {
 
   // Seçilen aydaki tüm rezervasyonları Firestore'dan sil (batch, 500'er)
   const handleArchiveDelete = async () => {
-    if (!archivePreview || archivePreview.docs.length === 0) return;
+    if (!canArchive || !archivePreview || archivePreview.docs.length === 0) return;
     const [year, month] = archiveMonth.split('-');
     const monthNames = ['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
     const monthLabel = `${monthNames[parseInt(month) - 1]} ${year}`;
@@ -1148,6 +1147,7 @@ _SORULARINIZ İÇİN: 0531 089 2537_`;
                 <span className="hidden sm:inline">Günlük Liste İndir</span>
                 <span className="sm:hidden">Liste</span>
               </button>
+              {canArchive && (
               <button
                 onClick={() => { setShowArchiveModal(true); setArchivePreview(null); setArchiveMonth(''); }}
                 className="flex items-center gap-1.5 px-3 py-2 md:px-6 md:py-3 text-sm md:text-base bg-gradient-to-r from-orange-500 to-orange-600 hover:from-orange-600 hover:to-orange-700 text-white font-semibold rounded-xl transition-all shadow-lg shadow-orange-500/30"
@@ -1156,6 +1156,7 @@ _SORULARINIZ İÇİN: 0531 089 2537_`;
                 <span className="hidden sm:inline">Aylık Arşiv</span>
                 <span className="sm:hidden">Arşiv</span>
               </button>
+              )}
             </div>
           </div>
         </div>
@@ -1911,7 +1912,7 @@ _SORULARINIZ İÇİN: 0531 089 2537_`;
       )}
 
       {/* Archive Modal */}
-      {showArchiveModal && (
+      {canArchive && showArchiveModal && (
         <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
           <motion.div
             initial={{ opacity: 0, scale: 0.9 }}

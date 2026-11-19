@@ -28,6 +28,7 @@ const ACTION_LABELS: Record<AdminAction, { label: string; color: string; icon: R
   bulk_approved:           { label: 'Toplu Onay',              color: 'text-green-400 bg-green-500/10 border-green-500/30',   icon: CheckCircle },
   bulk_cancelled:          { label: 'Toplu İptal',             color: 'text-red-400 bg-red-500/10 border-red-500/30',         icon: XCircle },
   archive_deleted:         { label: 'Arşiv Silindi',           color: 'text-red-500 bg-red-500/10 border-red-500/30',         icon: Trash2 },
+  archive_viewed:          { label: 'Arşiv Görüntülendi',      color: 'text-orange-400 bg-orange-500/10 border-orange-500/30', icon: ClipboardList },
   blacklist_added:         { label: 'Kara Listeye Eklendi',    color: 'text-orange-400 bg-orange-500/10 border-orange-500/30', icon: UserX },
   blacklist_removed:       { label: 'Kara Listeden Çıkarıldı', color: 'text-blue-400 bg-blue-500/10 border-blue-500/30',      icon: Users },
   announcement_added:      { label: 'Duyuru Eklendi',          color: 'text-purple-400 bg-purple-500/10 border-purple-500/30', icon: Megaphone },

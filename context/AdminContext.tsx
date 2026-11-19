@@ -15,6 +15,7 @@ interface AdminContextType {
   adminEmail: string;
   isAdminLoading: boolean;
   isAuthorized: boolean;
+  canArchive: boolean;
   logAction: (
     action: AdminAction,
     details?: {
@@ -32,6 +33,7 @@ export function AdminProvider({ children }: { children: ReactNode }) {
   const [adminName, setAdminName] = useState('');
   const [isAdminLoading, setIsAdminLoading] = useState(true);
   const [isAuthorized, setIsAuthorized] = useState(false);
+  const [canArchive, setCanArchive] = useState(false);
 
   useEffect(() => {
     if (!user?.email) {
@@ -45,13 +47,16 @@ export function AdminProvider({ children }: { children: ReactNode }) {
         // Firestore'da bulundu
         setAdminName(info.name);
         setIsAuthorized(true);
+        setCanArchive(info.canArchive !== false);
       } else if (BOOTSTRAP_ADMINS[user.email!]) {
         // Firestore koleksiyonu henüz kurulmamış, bootstrap listesinden izin ver
         setAdminName(BOOTSTRAP_ADMINS[user.email!]);
         setIsAuthorized(true);
+        setCanArchive(true);
       } else {
         setAdminName('');
         setIsAuthorized(false);
+        setCanArchive(false);
       }
       setIsAdminLoading(false);
     });
@@ -76,6 +81,7 @@ export function AdminProvider({ children }: { children: ReactNode }) {
         adminEmail: user?.email ?? '',
         isAdminLoading,
         isAuthorized,
+        canArchive,
         logAction,
       }}
     >

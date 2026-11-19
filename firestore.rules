@@ -10,6 +10,15 @@ service cloud.firestore {
       );
     }
 
+    // Arşiv yetkisi kapalı (canArchive == false) adminler admin listesini değiştiremez
+    function canManageAdmins() {
+      return request.auth != null && (
+        request.auth.token.email in ['baliksefasi33@admin.com', 'bukre@akturk.com'] ||
+        (isAdmin() &&
+         get(/databases/$(database)/documents/admins/$(request.auth.token.email)).data.get('canArchive', true) != false)
+      );
+    }
+
     // Rezervasyonlar: okuma sunucu API'sinden (admin SDK), yazma sadece admin veya API üzerinden
     match /reservations/{docId} {
       allow read: if isAdmin() || (request.auth != null && resource.data.userId == request.auth.uid);
@@ -83,7 +92,7 @@ service cloud.firestore {
     // Admin listesi
     match /admins/{email} {
       allow read: if isAdmin() || (request.auth != null && request.auth.token.email == email);
-      allow write: if isAdmin();
+      allow write: if canManageAdmins();
     }
 
     // Admin logları — sadece adminler
