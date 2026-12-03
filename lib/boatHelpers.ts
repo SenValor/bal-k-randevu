@@ -7,7 +7,7 @@ import {
   onSnapshot,
   query,
   orderBy,
-  Timestamp,
+  writeBatch,
 } from 'firebase/firestore';
 import { db } from './firebaseClient';
 
@@ -78,6 +78,7 @@ export interface Boat {
   timeSlots: TimeSlot[]; // Varsayılan saat dilimleri (geriye uyumluluk için)
   scheduledTimeSlots?: ScheduledTimeSlots[]; // Tarih bazlı saat dilimleri
   isActive: boolean;
+  order?: number; // Listeleme sırası (küçük önce). Yoksa eklenme tarihine göre sona eklenir.
   createdAt: string;
   updatedAt?: string;
   ribbonText?: string;
@@ -89,7 +90,38 @@ export interface Boat {
   videoCovers?: string[]; // Video kapak görselleri (videos[] ile aynı sırada)
 }
 
-export type BoatFormData = Omit<Boat, 'id' | 'createdAt' | 'updatedAt'>;
+export type BoatFormData = Omit<Boat, 'id' | 'createdAt' | 'updatedAt' | 'order'>;
+
+/**
+ * Tekneleri admin panelinde belirlenen sıraya göre dizer.
+ * `order` alanı olmayan tekneler eklenme sırasıyla en sona gelir.
+ */
+export function sortBoats(boats: Boat[]): Boat[] {
+  return [...boats].sort((a, b) => {
+    const ao = a.order ?? Number.MAX_SAFE_INTEGER;
+    const bo = b.order ?? Number.MAX_SAFE_INTEGER;
+    if (ao !== bo) return ao - bo;
+    return (a.createdAt || '').localeCompare(b.createdAt || '');
+  });
+}
+
+/**
+ * Verilen sıradaki teknelerin `order` alanını 0..n-1 olarak kaydeder.
+ */
+export async function saveBoatOrder(
+  orderedIds: string[]
+): Promise<{ success: boolean; error?: string }> {
+  try {
+    const batch = writeBatch(db);
+    orderedIds.forEach((id, index) => {
+      batch.update(doc(db, 'boats', id), { order: index });
+    });
+    await batch.commit();
+    return { success: true };
+  } catch {
+    return { success: false, error: 'Sıralama kaydedilirken bir hata oluştu' };
+  }
+}
 
 /**
  * Yeni tekne ekler
@@ -181,7 +213,7 @@ export function subscribeToBoats(
           ...doc.data(),
         } as Boat);
       });
-      callback(boats);
+      callback(sortBoats(boats));
     },
     (error) => {
     }

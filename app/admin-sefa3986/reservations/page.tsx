@@ -28,7 +28,7 @@ import { collection, query, getDocs, doc, updateDoc, orderBy, deleteDoc, where, 
 import { db, auth } from '@/lib/firebaseClient';
 import { Reservation } from '@/lib/reservationHelpers';
 import { useRouter } from 'next/navigation';
-import { getTimeSlotsForDate } from '@/lib/boatHelpers';
+import { getTimeSlotsForDate, sortBoats } from '@/lib/boatHelpers';
 import { useAdmin } from '@/context/AdminContext';
 
 export default function AdminReservationsPage() {
@@ -142,7 +142,7 @@ export default function AdminReservationsPage() {
       snapshot.forEach((doc) => {
         boatsList.push({ id: doc.id, ...doc.data() });
       });
-      setBoats(boatsList);
+      setBoats(sortBoats(boatsList));
     } catch (error) {
     }
   };

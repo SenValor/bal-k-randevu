@@ -1,8 +1,8 @@
 'use client';
 
 import { motion } from 'framer-motion';
-import { Edit, Trash2, Users, Calendar, Anchor } from 'lucide-react';
-import { Boat, toggleBoatStatus } from '@/lib/boatHelpers';
+import { Edit, Trash2, Users, Calendar, Anchor, ChevronUp, ChevronDown } from 'lucide-react';
+import { Boat, toggleBoatStatus, saveBoatOrder } from '@/lib/boatHelpers';
 import { useState } from 'react';
 
 interface BoatListProps {
@@ -13,6 +13,23 @@ interface BoatListProps {
 
 export default function BoatList({ boats, onEdit, onDelete }: BoatListProps) {
   const [togglingId, setTogglingId] = useState<string | null>(null);
+  const [reordering, setReordering] = useState(false);
+
+  const handleMove = async (index: number, direction: -1 | 1) => {
+    const target = index + direction;
+    if (target < 0 || target >= boats.length || reordering) return;
+
+    const ids = boats.map((b) => b.id);
+    [ids[index], ids[target]] = [ids[target], ids[index]];
+
+    setReordering(true);
+    const result = await saveBoatOrder(ids);
+    setReordering(false);
+
+    if (!result.success) {
+      alert(result.error);
+    }
+  };
 
   const handleToggleStatus = async (boat: Boat) => {
     setTogglingId(boat.id);
@@ -49,6 +66,9 @@ export default function BoatList({ boats, onEdit, onDelete }: BoatListProps) {
       <table className="w-full">
         <thead>
           <tr className="border-b border-white/10">
+            <th className="text-left py-4 px-2 text-white/80 font-semibold text-sm w-16">
+              Sıra
+            </th>
             <th className="text-left py-4 px-4 text-white/80 font-semibold text-sm">
               Tekne Adı
             </th>
@@ -75,6 +95,29 @@ export default function BoatList({ boats, onEdit, onDelete }: BoatListProps) {
               transition={{ delay: index * 0.05 }}
               className="border-b border-white/5 hover:bg-white/5 transition-colors"
             >
+              {/* Sıralama */}
+              <td className="py-4 px-2">
+                <div className="flex flex-col items-center gap-1">
+                  <button
+                    onClick={() => handleMove(index, -1)}
+                    disabled={index === 0 || reordering}
+                    className="p-1 rounded-md bg-white/5 hover:bg-white/15 text-white/80 disabled:opacity-20 disabled:cursor-not-allowed transition-colors"
+                    title="Yukarı taşı"
+                  >
+                    <ChevronUp className="w-4 h-4" />
+                  </button>
+                  <span className="text-xs text-white/50">{index + 1}</span>
+                  <button
+                    onClick={() => handleMove(index, 1)}
+                    disabled={index === boats.length - 1 || reordering}
+                    className="p-1 rounded-md bg-white/5 hover:bg-white/15 text-white/80 disabled:opacity-20 disabled:cursor-not-allowed transition-colors"
+                    title="Aşağı taşı"
+                  >
+                    <ChevronDown className="w-4 h-4" />
+                  </button>
+                </div>
+              </td>
+
               {/* Tekne Adı */}
               <td className="py-4 px-4">
                 <div className="flex items-center gap-3">
